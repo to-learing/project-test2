@@ -1,0 +1,146 @@
+# ==========================================
+# 极光密码小程序后端服务配置文件
+# ==========================================
+
+server:
+  # 服务端口
+  port: 8080
+  servlet:
+    # 接口统一前缀
+    context-path: /api
+  # Tomcat 配置
+  tomcat:
+    uri-encoding: UTF-8
+    # Spring Boot 3 属性名调整
+    threads:
+      max: 200
+      min-spare: 10
+
+spring:
+  application:
+    name: Jiguang-info
+
+  # 环境配置激活
+  profiles:
+    active: local
+
+  # 数据源配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:dewu_info}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:123456}
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  # Redis 配置(使用 Spring Boot 正确命名空间：spring.data.redis)
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DATABASE:0}
+      timeout: 10000
+      lettuce:
+        pool:
+          max-active: 8
+          max-wait: -1
+          max-idle: 8
+          min-idle: 0
+
+  # 文件上传配置
+  servlet:
+    multipart:
+      enabled: true
+      # 单个文件最大大小
+      max-file-size: 10MB
+      # 请求最大大小
+      max-request-size: 50MB
+
+# MyBatis-Plus 配置
+mybatis-plus:
+  # Mapper XML 文件位置
+  mapper-locations: classpath*:/mapper/**/*.xml
+  # 实体类包路径
+  type-aliases-package: com.jiguang.info.entity
+  configuration:
+    # 开启驼峰命名转换
+    map-underscore-to-camel-case: true
+    # 日志输出(开发环境开启)
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      # 主键策略
+      id-type: auto
+      # 逻辑删除字段值
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    com.jiguang.info: DEBUG
+    com.jiguang.info.mapper: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/jiguang-info.log
+
+# Knife4j API 文档配置
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+    swagger-model-name: 实体类列表
+
+# 自定义配置
+jiguang:
+  # JWT 配置
+  jwt:
+    # 密钥(生产环境必须更换为复杂密钥)
+    secret: ${JWT_SECRET:jwt_secret_key_2025_must_be_at_least_256_bits_long}
+    # access token 过期时间(小时)
+    access-token-expire-hours: ${JWT_ACCESS_EXPIRE:24}
+    # refresh token 过期时间(天)
+    refresh-token-expire-days: ${JWT_REFRESH_EXPIRE:7}
+    # token 前缀
+    token-prefix: "Bearer "
+    # header 名称
+    header-name: Authorization
+
+  # 微信小程序配置
+  wechat:
+    app-id: ${WECHAT_APP_ID}
+    app-secret: ${WECHAT_APP_SECRET}
+
+  # 文件上传配置
+  upload:
+    # 允许的文件类型
+    allowed-types: jpg,jpeg,png,gif,webp
+    # 最大文件大小(MB)
+    max-size: 10
+    # 上传路径
+    path: ${UPLOAD_PATH:uploads/}
+    # 访问域名
+    domain: ${UPLOAD_DOMAIN:http://localhost:8080/api}
+
+  # 限流配置
+  rate-limit:
+    # 是否启用限流
+    enabled: true
+    # 默认每秒请求数
+    default-qps: 10
+    # 登录接口每分钟请求数
+    login-per-minute: 5
+
+  # 内容配置
+  content:
+    # 非会员可查看内容字数
+    free-content-length: 200
+    # 非会员可查看内容比例
+    free-content-ratio: 0.3
