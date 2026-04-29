@@ -84,6 +84,11 @@ public class Comment extends BaseEntity {
     private Integer status;
     
     /**
+     * 是否置顶 0-否 1-是
+     */
+    private Integer isTop;
+    
+    /**
      * 子评论列表（非数据库字段）
      */
     @TableField(exist = false)
