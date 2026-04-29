@@ -68,12 +68,13 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> impl
     
     @Override
     public PageResult<CommentResponse> getCommentListWithChildren(Integer bizType, Long bizId, Integer pageNum, Integer pageSize, Integer childrenLimit) {
-        // 查询一级评论
+        // 查询一级评论 - 置顶优先，然后按创建时间降序
         LambdaQueryWrapper<Comment> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Comment::getBizType, bizType)
                 .eq(Comment::getBizId, bizId)
                 .eq(Comment::getParentId, 0)  // 一级评论
                 .eq(Comment::getStatus, 1)
+                .orderByDesc(Comment::getIsTop)
                 .orderByDesc(Comment::getCreateTime);
         
         Page<Comment> page = new Page<>(pageNum, pageSize);
@@ -232,15 +233,81 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> impl
             throw new BusinessException(ResultCode.COMMENT_NOT_FOUND);
         }
         
-        // 只有评论者可以删除
-        if (!userId.equals(comment.getUserId())) {
-            throw new BusinessException(ResultCode.FORBIDDEN);
+        // 权限检查：评论者自己 或 业务作者（话题/文章作者）可以删除
+        boolean canDelete = false;
+        
+        // 1. 评论者自己可以删除
+        if (userId.equals(comment.getUserId())) {
+            canDelete = true;
+        }
+        
+        // 2. 业务作者（话题/文章作者）可以删除
+        if (!canDelete) {
+            Long bizAuthorId = getBizAuthorId(comment.getBizType(), comment.getBizId());
+            if (bizAuthorId != null && userId.equals(bizAuthorId)) {
+                canDelete = true;
+            }
+        }
+        
+        if (!canDelete) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "无权限删除此评论");
         }
         
         // 逻辑删除
         baseMapper.deleteById(id);
         
         log.info("用户 {} 删除评论成功, commentId: {}", userId, id);
+    }
+    
+    /**
+     * 获取业务对象的作者ID
+     */
+    private Long getBizAuthorId(Integer bizType, Long bizId) {
+        try {
+            if (bizType == BIZ_TYPE_ARTICLE) {
+                Article article = articleMapper.selectById(bizId);
+                return article != null ? article.getAuthorId() : null;
+            } else if (bizType == BIZ_TYPE_TOPIC) {
+                Topic topic = topicMapper.selectById(bizId);
+                return topic != null ? topic.getUserId() : null;
+            }
+        } catch (Exception e) {
+            log.warn("获取业务作者ID失败, bizType: {}, bizId: {}", bizType, bizId, e);
+        }
+        return null;
+    }
+    
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void toggleTop(Long id, Boolean isTop) {
+        Long userId = UserContext.getUserId();
+        if (userId == null) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED);
+        }
+        
+        Comment comment = baseMapper.selectById(id);
+        if (comment == null) {
+            throw new BusinessException(ResultCode.COMMENT_NOT_FOUND);
+        }
+        
+        // 只有一级评论可以置顶
+        if (comment.getParentId() != null && comment.getParentId() > 0) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "只有一级评论可以置顶");
+        }
+        
+        // 权限检查：只有业务作者（话题/文章作者）可以置顶
+        Long bizAuthorId = getBizAuthorId(comment.getBizType(), comment.getBizId());
+        if (bizAuthorId == null || !userId.equals(bizAuthorId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "只有作者可以置顶评论");
+        }
+        
+        // 更新置顶状态
+        Comment updateComment = new Comment();
+        updateComment.setId(id);
+        updateComment.setIsTop(isTop ? 1 : 0);
+        baseMapper.updateById(updateComment);
+        
+        log.info("用户 {} {} 评论成功, commentId: {}", userId, isTop ? "置顶" : "取消置顶", id);
     }
     
     /**
@@ -312,6 +379,7 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> impl
         }
         
         response.setIsAuthor(comment.getIsAuthor() != null && comment.getIsAuthor() == 1);
+        response.setIsTop(comment.getIsTop() != null && comment.getIsTop() == 1);
         
         // 查询是否点赞
         if (userId != null) {
@@ -385,6 +453,7 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> impl
         }
         
         response.setIsAuthor(comment.getIsAuthor() != null && comment.getIsAuthor() == 1);
+        response.setIsTop(comment.getIsTop() != null && comment.getIsTop() == 1);
         
         // 查询是否点赞
         if (userId != null) {
