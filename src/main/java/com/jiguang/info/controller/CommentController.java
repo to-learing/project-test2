@@ -107,6 +107,6 @@ public class CommentController {
     @PostMapping("/report")
     public Result<Void> reportComment(@Valid @RequestBody CommentReportRequest request) {
         commentReportService.reportComment(request.getCommentId(), request.getReasonType(), request.getReason());
-        return Result.success("举报成功，感谢您的反馈");
+        return Result.success("举报成功，感谢您的反馈", null);
     }
 }
