@@ -84,6 +84,11 @@ public class CommentResponse {
     private Integer childrenCount;
     
     /**
+     * 是否置顶
+     */
+    private Boolean isTop;
+    
+    /**
      * 创建时间
      */
     private LocalDateTime createTime;

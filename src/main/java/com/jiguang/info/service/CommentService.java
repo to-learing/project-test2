@@ -60,4 +60,12 @@ public interface CommentService extends IService<Comment> {
      * @param id 评论ID
      */
     void deleteComment(Long id);
+    
+    /**
+     * 置顶/取消置顶评论（仅业务作者可操作）
+     * 
+     * @param id 评论ID
+     * @param isTop 是否置顶
+     */
+    void toggleTop(Long id, Boolean isTop);
 }
